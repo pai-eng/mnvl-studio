@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MNVL Studio · AI 编曲工作站</title>
+<link rel="stylesheet" href="css/style.css?v=20260719c" />
+</head>
+<body>
+
+<!-- ═══════════ 载入界面:下载完整采样库 ═══════════ -->
+<div id="loading-overlay">
+  <div class="load-card">
+    <div class="load-logo">MNVL <span>STUDIO</span></div>
+    <div class="load-sub">专业级浏览器编曲工作站 · 双档真实乐器采样引擎 <span class="ver">v2026.07.19c</span></div>
+    <div id="load-status">正在初始化音频引擎…</div>
+    <div class="load-bar-wrap"><div id="load-bar"></div></div>
+    <div id="load-meta">0 / 0 个采样 · 0.0 MB</div>
+    <div id="inst-grid"></div>
+    <div class="load-actions">
+      <button id="btn-retry" class="btn ghost" hidden>重试失败项</button>
+      <button id="btn-enter" class="btn primary" disabled>正在下载采样库…</button>
+    </div>
+    <div class="load-tip">默认使用极速档采样(数十 MB,秒级进入,经典听感;此后由浏览器缓存加速)。<br/>如需更高保真,进入后点顶栏「采样」开启 MusyngKite 高保真档:后台静默下载、<br/>自动响度校准(混音平衡不变)、完成即无缝切换。在线采样库总规模逾 10GB,按需流式加载。<br/>采样来源:gleitz &amp; paulrosen midi-js-soundfonts(MIT 授权)。</div>
+  </div>
+</div>
+
+<!-- ═══════════ 主界面 ═══════════ -->
+<div id="app" hidden>
+
+  <header id="topbar">
+    <div class="brand">MNVL<span>STUDIO</span></div>
+
+    <div class="transport">
+      <button id="btn-goto-start" title="回到开头 (Home)">⏮</button>
+      <button id="btn-play" class="play" title="播放/暂停 (空格)">▶</button>
+      <button id="btn-stop" title="停止">■</button>
+      <button id="btn-loop" title="循环播放">⟳</button>
+      <button id="btn-metro" title="节拍器">◔</button>
+    </div>
+
+    <div class="lcd">
+      <div class="lcd-cell pos"><label>位置</label><span id="lcd-pos">1.1.1</span></div>
+      <div class="lcd-cell"><label>速度</label><input id="bpm-input" type="number" min="40" max="240" value="120" /></div>
+      <div class="lcd-cell"><label>调性</label><span id="lcd-key">C 大调</span></div>
+      <div class="lcd-cell"><label>拍号</label><span id="lcd-sig">4/4</span></div>
+      <div class="lcd-cell title"><label>作品</label><span id="lcd-title" title="双击重命名">未命名作品</span></div>
+    </div>
+
+    <div class="master">
+      <span class="mlabel">总输出</span>
+      <input id="master-vol" type="range" min="0" max="1" step="0.01" value="0.85" />
+    </div>
+
+    <div class="actions">
+      <button id="btn-quality" class="btn ghost quality" title="采样音质"><span class="qdot"></span>采样</button>
+      <button id="btn-mixer" class="btn ghost" title="打开/关闭混音台">🎚 混音台</button>
+      <button id="btn-ai" class="btn ai">✦ AI 音乐工坊</button>
+      <div class="menu-wrap">
+        <button id="btn-export" class="btn ghost">导出 ▾</button>
+        <div id="export-menu" class="menu" hidden>
+          <button id="btn-export-wav">WAV · 无损立体声</button>
+          <button id="btn-export-mp3">MP3 · 320kbps</button>
+          <button id="btn-export-stems">分轨 Stems · 每轨 WAV</button>
+          <button id="btn-export-midi">标准 MIDI</button>
+        </div>
+      </div>
+      <button id="btn-save" class="btn ghost" title="下载工程文件 (.mnvl.json)">保存</button>
+      <button id="btn-open" class="btn ghost">打开</button>
+      <input id="file-open" type="file" accept=".json,.mnvl,.mnvl.json" hidden />
+    </div>
+  </header>
+
+  <div id="workspace">
+    <aside id="track-panel">
+      <div class="tp-head">音轨</div>
+      <div id="track-list"></div>
+      <button id="btn-add-track">＋ 添加音轨</button>
+    </aside>
+
+    <div id="arrange-wrap">
+      <div id="arrange">
+        <div id="section-ruler"></div>
+        <div id="bar-ruler"></div>
+        <div id="clip-grid"></div>
+        <div id="playhead"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ 钢琴卷帘编辑器 ═══ -->
+  <div id="pianoroll-panel" hidden>
+    <div class="pr-toolbar">
+      <span id="pr-title">钢琴卷帘</span>
+      <label>吸附
+        <select id="pr-snap">
+          <option value="1">1 拍</option>
+          <option value="0.5">1/2 拍</option>
+          <option value="0.25" selected>1/4 拍 (16分)</option>
+          <option value="0.125">1/8 拍 (32分)</option>
+        </select>
+      </label>
+      <button id="pr-zoom-out" title="水平缩小">－</button>
+      <button id="pr-zoom-in" title="水平放大">＋</button>
+      <button id="pr-selall" class="pr-tool" title="全选本段音符 (Ctrl/⌘+A)">全选</button>
+      <button id="pr-quant" class="pr-tool" title="把选中(或全部)音符吸附到当前网格">量化</button>
+      <button id="pr-human" class="pr-tool" title="随机微移时值与力度,接近真人演奏">人性化</button>
+      <span class="pr-hint">单击添加 · Shift+拖框选 · Ctrl+点加选 · 方向键移调/移动 · Ctrl+C/V 复制粘贴 · 右键/Delete 删除</span>
+      <button id="pr-close" title="关闭编辑器">✕</button>
+    </div>
+    <canvas id="pr-canvas"></canvas>
+  </div>
+
+  <!-- ═══ 混音台 ═══ -->
+  <div id="mixer-panel" hidden>
+    <div class="mx-toolbar">
+      <span id="mx-title">混音台</span>
+      <span class="pr-hint">竖推子:拖动调音量 · 双击滑条恢复默认 · 电平表红色=削波</span>
+      <button id="mx-close" title="关闭混音台">✕</button>
+    </div>
+    <div id="mx-strips"></div>
+  </div>
+</div>
+
+<!-- ═══════════ AI 音乐工坊抽屉 ═══════════ -->
+<div id="ai-drawer" hidden>
+  <div class="ai-head">
+    <h2>✦ AI 音乐工坊 <small>多智能体 · 分段协同作曲</small></h2>
+    <button id="ai-close">✕</button>
+  </div>
+  <div class="ai-body">
+
+    <details class="ai-sec" id="ai-conn" open>
+      <summary>① 模型连接</summary>
+      <div class="form">
+        <label>Base URL
+          <input id="ai-baseurl" type="text" spellcheck="false" placeholder="https://api.openai.com/v1 或任意中转地址" />
+        </label>
+        <label>模型名称
+          <input id="ai-model" type="text" spellcheck="false" placeholder="gpt-4o / claude-sonnet-5 / deepseek-chat…" />
+        </label>
+        <label>API Key
+          <div class="keyrow">
+            <input id="ai-key" type="password" spellcheck="false" placeholder="sk-…" />
+            <button id="ai-key-eye" type="button" title="显示/隐藏">👁</button>
+          </div>
+        </label>
+        <label>创作温度 <span id="ai-temp-val">0.8</span>
+          <input id="ai-temp" type="range" min="0" max="1.5" step="0.05" value="0.8" />
+        </label>
+        <div class="row">
+          <button id="ai-test" class="btn ghost">测试连接</button>
+          <span id="ai-test-result"></span>
+        </div>
+        <div class="note">只需填 Base URL + 模型名 + API Key:协议自动识别(URL 含 anthropic 走 Anthropic 协议,其余走 OpenAI 兼容协议),/v1 等路径缺失会自动补全。支持思考型模型(DeepSeek-R1 / GLM / Qwen 思考模式等)。密钥仅保存在你本机浏览器 (localStorage),请求直接从浏览器发出;若平台不允许浏览器跨域调用 (CORS),建议改用中转网关或本地 Ollama (http://localhost:11434/v1)。</div>
+      </div>
+    </details>
+
+    <details class="ai-sec" open>
+      <summary>② 歌曲结构 <small>像 Scratch 一样拖拽积木</small></summary>
+      <div id="struct-palette"></div>
+      <div class="struct-presets" id="struct-presets"></div>
+      <div id="struct-lane"><div class="lane-empty">把上方积木拖到这里,排出你的歌曲结构 →</div></div>
+      <div class="row">
+        <button id="ai-suggest-struct" class="btn ghost">✨ 让 AI 推荐结构</button>
+        <span class="struct-total" id="struct-total"></span>
+      </div>
+    </details>
+
+    <details class="ai-sec" open>
+      <summary>③ 创作意图</summary>
+      <textarea id="ai-desc" rows="4" placeholder="描述你想要的歌:风格(流行/民谣/摇滚/R&B/国风…)、情绪、速度感觉、主题故事、参考歌手…&#10;例:一首温暖治愈的流行民谣,写给毕业季,中速偏慢,木吉他和钢琴为主,副歌要开阔"></textarea>
+      <button id="ai-generate" class="btn primary big">🎼 开始多智能体创作</button>
+      <button id="ai-abort" class="btn danger big" hidden>⏹ 中止创作</button>
+    </details>
+
+    <details class="ai-sec" id="ai-progress-sec" open>
+      <summary>④ 创作进度</summary>
+      <div id="ai-agents"></div>
+      <div id="ai-log"></div>
+    </details>
+
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<script src="js/theory.js?v=20260719c"></script>
+<script src="js/samples.js?v=20260719c"></script>
+<script src="js/state.js?v=20260719c"></script>
+<script src="js/audio.js?v=20260719c"></script>
+<script src="js/exporter.js?v=20260719c"></script>
+<script src="js/structure.js?v=20260719c"></script>
+<script src="js/pianoroll.js?v=20260719c"></script>
+<script src="js/arrange.js?v=20260719c"></script>
+<script src="js/mixer.js?v=20260719c"></script>
+<script src="js/ai.js?v=20260719c"></script>
+<script src="js/main.js?v=20260719c"></script>
+</body>
+</html>
